@@ -31,6 +31,24 @@ intervention, and decision is recorded for audit.
 | **Security** | Capability + station-scoped RBAC on every endpoint (SSE payloads included), rotating refresh tokens with family revocation on reuse, append-only audit, bag-tag masking for non-operational roles, forged-claim rejection. |
 | **Honest ops** | Quarantine + reprocess for malformed events, per-item independence (one bad row never blocks a batch), idempotency keys, rate limiting, Prometheus `/metrics`. |
 
+## A use case, end to end
+
+Bag `0038123456` lands at JFK T7 on BA184, connecting to DL482 out of T4 —
+83 minutes on the clock:
+
+| Time | What the system does |
+|---|---|
+| `T-83m` | BHS publishes `BAG_UNLOADED`; ingest dedups it, the projector marks the inbound leg complete and expects a `TRANSFER_DELIVERED` scan next |
+| `T-50m` | No transfer scan. The risk engine raises the score — factors: *missing milestone*, *time-to-cutoff*, *station congestion* — and recommends "dispatch runner to T7 belt 4" |
+| `T-49m` | A recovery case auto-opens, deduped and ranked in the queue by time-to-cutoff; SSE pushes it to every scoped controller's screen |
+| `T-45m` | Controller acknowledges the case (SLA timer recorded), assigns the dispatch task to a ramp agent |
+| `T-28m` | Agent scans the bag rush-loaded onto the transfer cart — milestones catch up, the risk score collapses |
+| `T-6m` | `BAG_LOADED` on the outbound leg → journey verified, case auto-closes as **RECOVERED** |
+| after | Analytics books it as *recovered-with-intervention*; the audit trail holds every event, action, and actor for the dispute that never comes |
+
+Without BagFlow that bag is a spreadsheet row discovered at T+2 hours —
+and a passenger at the wrong carousel.
+
 ## Stack
 
 **FastAPI · SQLAlchemy 2 (async) · PostgreSQL · Kafka (Redpanda) · Redis · Alembic · SSE · Prometheus**
