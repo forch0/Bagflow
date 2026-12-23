@@ -67,6 +67,18 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="BagFlow API", version="0.1.0", lifespan=lifespan)
 
+    from fastapi.middleware.cors import CORSMiddleware
+
+    origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
     @app.middleware("http")
     async def correlation_middleware(request: Request, call_next):
         request.state.correlation_id = request.headers.get("X-Request-ID") or (
