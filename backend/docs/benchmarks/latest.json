@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-12-23T16:32:07.270771+00:00",
+  "bags": 1840,
+  "events_offered": 6,
+  "accepted": 14701,
+  "quarantined": 0,
+  "duplicates": 1,
+  "consumer_msgs": 14701,
+  "ingest_seconds": 482.98,
+  "ingest_events_per_s": 30.4,
+  "process_seconds": 21098.29,
+  "process_events_per_s": 0.7,
+  "counts": {
+    "raw_events": 14701,
+    "canonical_events": 14701,
+    "journeys": 1840,
+    "assessments": 5521,
+    "cases": 1840,
+    "tasks": 3358
+  }
+}
