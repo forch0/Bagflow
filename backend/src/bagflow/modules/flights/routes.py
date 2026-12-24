@@ -120,10 +120,13 @@ async def _risky_flight_ids(
     """Flights with ≥1 live journey whose latest assessment is HIGH+."""
     if not flight_ids:
         return set()
-    latest_ids = (
-        sa.select(sa.func.max(ConnectionAssessment.id))
+    latest = (
+        sa.select(
+            ConnectionAssessment.bag_journey_id,
+            sa.func.max(ConnectionAssessment.assessed_at).label("mx"),
+        )
         .group_by(ConnectionAssessment.bag_journey_id)
-        .scalar_subquery()
+        .subquery()
     )
     rows = (
         await session.execute(
@@ -132,12 +135,18 @@ async def _risky_flight_ids(
                 ConnectionAssessment,
                 ConnectionAssessment.bag_journey_id == BagJourney.id,
             )
+            .join(
+                latest,
+                sa.and_(
+                    ConnectionAssessment.bag_journey_id == latest.c.bag_journey_id,
+                    ConnectionAssessment.assessed_at == latest.c.mx,
+                ),
+            )
             .where(
                 BagJourney.outbound_flight_id.in_(flight_ids),
                 BagJourney.journey_status.notin_(
                     [JourneyStatus.RECOVERED, JourneyStatus.MISSED]
                 ),
-                ConnectionAssessment.id.in_(latest_ids),
                 ConnectionAssessment.risk_category.in_(HIGH_PLUS),
             )
         )
@@ -200,17 +209,27 @@ async def transfer_summary(
     ).scalar_one() if journey_ids else 0
 
     # latest-assessment risk distribution across this flight's journeys
-    latest_ids = (
-        sa.select(sa.func.max(ConnectionAssessment.id))
+    latest = (
+        sa.select(
+            ConnectionAssessment.bag_journey_id,
+            sa.func.max(ConnectionAssessment.assessed_at).label("mx"),
+        )
         .where(ConnectionAssessment.bag_journey_id.in_(journey_ids or [_nil()]))
         .group_by(ConnectionAssessment.bag_journey_id)
-        .scalar_subquery()
+        .subquery()
     )
     risk_rows = (
         await session.execute(
             sa.select(
                 ConnectionAssessment.risk_category, sa.func.count()
-            ).where(ConnectionAssessment.id.in_(latest_ids))
+            )
+            .join(
+                latest,
+                sa.and_(
+                    ConnectionAssessment.bag_journey_id == latest.c.bag_journey_id,
+                    ConnectionAssessment.assessed_at == latest.c.mx,
+                ),
+            )
             .group_by(ConnectionAssessment.risk_category)
         )
     ).all() if journey_ids else []

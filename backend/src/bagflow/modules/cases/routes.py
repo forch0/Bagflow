@@ -15,6 +15,7 @@ from bagflow.contracts.enums import (
     EntityStatus,
     ResolutionCode,
     Role,
+    StationStatus,
     TaskStatus,
     TaskType,
 )
@@ -27,7 +28,7 @@ from bagflow.modules.cases.models import (
 )
 from bagflow.modules.flights.models import Playbook
 from bagflow.modules.identity.auth import Principal, require
-from bagflow.modules.identity.models import Team, User
+from bagflow.modules.identity.models import Station, Team, User
 from bagflow.modules.journey.models import Bag, BagJourney
 from bagflow.modules.risk.models import ConnectionAssessment
 from bagflow.shared import idempotency, pagination
@@ -816,6 +817,30 @@ def _task_view(task: RecoveryTask) -> dict:
 
 def _iso(value):
     return value.isoformat().replace("+00:00", "Z") if value is not None else None
+
+
+@router.get("/stations")
+async def list_stations(
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = CasesView,
+) -> dict:
+    """Station directory for labels/filters — scoped to caller (doc 10)."""
+    scoped = principal.scoped_station_ids()
+    q = sa.select(Station).where(Station.status == StationStatus.ACTIVE)
+    if None not in scoped:
+        q = q.where(Station.id.in_(list(scoped)))
+    stations = (await session.execute(q)).scalars().all()
+    return {
+        "items": [
+            {
+                "id": str(s.id),
+                "airport_code": s.airport_code,
+                "name": s.name,
+                "timezone": s.timezone,
+            }
+            for s in stations
+        ]
+    }
 
 
 @router.get("/teams")
