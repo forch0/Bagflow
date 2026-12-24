@@ -33,7 +33,7 @@ grouped cases) → `/` overview cards.
 drill-throughs land on filtered destinations.
 
 ## F4 — Analytics
-`/analytics` five tabs, Tremor charts, `CoverageBadge` on every chart.
+`/analytics` five tabs, Recharts charts, `CoverageBadge` on every chart.
 **Gate:** all five endpoints render with coverage; stale sources visibly
 flagged.
 

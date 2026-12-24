@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # Raw payload store: "filesystem" or "s3"
     payload_store: str = "filesystem"
     payload_dir: str = "var/raw-payloads"
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3100"
     s3_endpoint: str = "http://localhost:9000"
     s3_bucket: str = "bagflow-raw-events"
     s3_access_key: str = "minio"

@@ -14,7 +14,7 @@ backend is spec'd (Next.js + TypeScript + Tailwind per `fullproduct.md`
 | Client state | **zustand** | Redux Toolkit, Context | Queue filters/selection live 100% client-side; Context re-renders too much, Redux is ceremony we don't need |
 | Component kit | **shadcn/ui + Radix + Tailwind** | MUI, Ant Design, Mantine | MUI/AntD fight you on density; shadcn owns the code (we can tune row height to 28px) while Radix gives a11y free |
 | Tables | **TanStack Table v8** | ag-grid, MUI DataGrid | The modern standard; ag-grid's free tier is heavy and its commercial features we don't need |
-| Charts | **Tremor** (Recharts under the hood) | raw Recharts, visx, ECharts | Dashboard-shaped components (MetricCard, sparkline, bar list) out of the box; drop to Recharts for anything custom |
+| Charts | **Recharts v3** + hand-rolled `MetricCard` | Tremor (npm pkg peers React ^18 only — rejected at scaffold), visx, ECharts | Tremor looked ideal but is unmaintained for React 19; Recharts v3 supports it and `MetricCard`/`Sparkline` are ~30 LoC each |
 | API types | **openapi-typescript** codegen from `/openapi.json` | hand-written types, orval | Zero drift; regenerate in CI/pre-commit |
 | Forms | **react-hook-form + zod** | Formik | Small surface (manual events, comments, admin CRUD) but worth validating client-side |
 | Dates | **native `Intl` + thin helper** | date-fns-tz, luxon, dayjs | `Intl.DateTimeFormat` with `timeZone` covers station-local display natively — zero deps |

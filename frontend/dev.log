@@ -1,0 +1,17 @@
+
+> frontend@0.1.0 dev
+> next dev --port 3100
+
+▲ Next.js 16.5.3 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.1.12:3100
+- Environments: .env.local
+✓ Ready in 4.2s
+✓ Running next.config.ts took 1533ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\C:\\Software Development\\00.Backend\\Bagflow\\frontend\\node_modules\\next\\dist\\esm\\server\\app-render\\instant-validation").
+○ Compiling /login ...
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\C:\\Software Development\\00.Backend\\Bagflow\\frontend\\node_modules\\next\\dist\\esm\\client\\components\\router-reducer").
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.6s elapsed so far; last modified: "\\\\?\\C:\\Software Development\\00.Backend\\Bagflow\\frontend\\node_modules\\next\\dist\\server\\web\\spec-extension").
