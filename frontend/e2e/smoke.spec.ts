@@ -3,6 +3,13 @@ import { expect, test } from "@playwright/test";
 // Smoke: the login → shell → queue path must never break.
 // Requires the backend on :8000 with seeded demo data.
 
+test("landing page is public and links to console", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /sign in/i }).first()).toBeVisible();
+  await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 });
+});
+
 test("unauthenticated visit redirects to login", async ({ page }) => {
   await page.goto("/queue");
   await expect(page).toHaveURL(/\/login/);

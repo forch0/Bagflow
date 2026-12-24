@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 const NAV = [
-  { href: "/", label: "Ops", icon: "▦" },
+  { href: "/home", label: "Ops", icon: "▦" },
   { href: "/queue", label: "Queue", icon: "≣" },
   { href: "/flights", label: "Flights", icon: "✈" },
   { href: "/analytics", label: "Analytics", icon: "◔" },
@@ -21,7 +21,7 @@ export function NavRail() {
     <nav className="flex w-12 flex-col items-center gap-1 border-r border-[var(--border)] bg-[var(--panel)] py-2">
       {NAV.filter((n) => !n.capability || can(n.capability) || me?.roles.some((r) => r.role === "ADMIN")).map(
         (n) => {
-          const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+          const active = path === n.href || path.startsWith(n.href + "/");
           return (
             <Link
               key={n.href}

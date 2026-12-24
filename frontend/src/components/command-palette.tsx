@@ -55,7 +55,7 @@ function PaletteInner({ onClose }: { onClose: () => void }) {
 
   const run = (id: string) => {
     const routes: Record<string, string> = {
-      "nav-ops": "/", "nav-queue": "/queue", "nav-flights": "/flights",
+      "nav-ops": "/home", "nav-queue": "/queue", "nav-flights": "/flights",
       "nav-analytics": "/analytics", "nav-health": "/health", "nav-admin": "/admin",
       "nav-wallboard": "/wallboard",
       "q-open": "/queue?status=OPEN", "q-critical": "/queue?status=OPEN&priority=CRITICAL",

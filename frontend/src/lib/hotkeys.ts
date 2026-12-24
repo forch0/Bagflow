@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 const GO_MAP: Record<string, string> = {
-  o: "/", q: "/queue", f: "/flights", a: "/analytics", h: "/health",
+  o: "/home", q: "/queue", f: "/flights", a: "/analytics", h: "/health",
 };
 
 export function useGlobalHotkeys(opts: { togglePalette: () => void; toggleHelp: () => void }) {

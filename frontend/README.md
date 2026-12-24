@@ -38,7 +38,8 @@ npm run test:e2e      # Playwright smoke (login → shell)
 
 | Route | Purpose |
 |---|---|
-| `/` | Overview — critical counts, source health, overdue tasks |
+| `/` | **Public landing** — hero + Three.js conveyor scene, pipeline story, feature grid → CTA |
+| `/home` | Overview — critical counts, source health, overdue tasks |
 | `/queue` | The money screen — recovery queue, filters, `j`/`k` triage, SSE flash |
 | `/cases/[id]` | Workspace — acknowledge/assign/escalate/resolve/verify, tasks, comments (idempotent) |
 | `/bags/[id]` | Journey rail — milestone timeline, confidence, manual event entry |
