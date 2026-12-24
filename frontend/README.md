@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BagFlow Ops Console
 
-## Getting Started
+Real-time transfer-bag recovery console for airline operations — the frontend
+to the [BagFlow backend](../backend/README.md). Dark-first, keyboard-first,
+live over SSE.
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router, React 19, TS strict) · TanStack Query · zustand ·
+Tailwind v4 · TanStack Table-free hand-rolled dense tables · Recharts ·
+`@microsoft/fetch-event-source` (SSE with `Authorization` headers — native
+`EventSource` can't send them) · `openapi-typescript` generated contract types.
+
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+# .env.local already points at the local API:
+#   NEXT_PUBLIC_API_URL=http://localhost:8000
+npm run dev        # http://localhost:3100  (port 3000 is taken by Docker Desktop)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Backend must be up first — see `../backend/README.md` (Postgres + Redpanda +
+Redis via `docker compose`, then `make run-api / run-consumer / run-worker`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Seed login: `controller@bagflow.dev` / `bagflow-dev`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Verify
 
-## Learn More
+```bash
+npx tsc --noEmit      # typecheck (strict)
+npx eslint .          # lint (React 19 compiler rules on)
+npx next build        # production build
+npm run test:e2e      # Playwright smoke (login → shell)
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Screens
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Purpose |
+|---|---|
+| `/` | Overview — critical counts, source health, overdue tasks |
+| `/queue` | The money screen — recovery queue, filters, `j`/`k` triage, SSE flash |
+| `/cases/[id]` | Workspace — acknowledge/assign/escalate/resolve/verify, tasks, comments (idempotent) |
+| `/bags/[id]` | Journey rail — milestone timeline, confidence, manual event entry |
+| `/flights`, `/flights/[id]` | Departures board + flight risk detail |
+| `/analytics` | Five tabs — transfer, recovery, quality, risk, bottlenecks (+`data_coverage` badge) |
+| `/health` | Integration sources + quarantine with one-click reprocess |
+| `/admin` | Station config, source registration (token-once), users, teams |
+| `/wallboard` | Kiosk mode — full-bleed queue for the ops-floor TV |
+| `/login` | Auth — rotating refresh tokens, silent re-auth on 401 |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Keyboard
 
-## Deploy on Vercel
+`⌘K`/`Ctrl-K` command palette · `?` shortcut map · `g` then `o/q/f/a/h` go-to ·
+`j`/`k` + `↵` queue triage · `esc` close.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Architecture
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/api.ts` — fetch wrapper: in-memory access token, `401 → refresh →
+  retry once`, problem-details → `ApiError` (with `Retry-After`), `idemKey()`
+  for idempotency keys on every mutation.
+- `src/lib/auth.tsx` — auth context (`/auth/me` via React Query), `can(cap)`
+  capability gating.
+- `src/lib/use-event-stream.ts` + `live.ts` — SSE → zustand live-bus →
+  top-center coalescing pills + targeted query invalidation.
+- `src/lib/api-types.ts` — generated from the live `/openapi.json`
+  (regenerate: `npx openapi-typescript http://localhost:8000/openapi.json -o
+  src/lib/api-types.ts`).
+- `src/lib/stations.ts`, `format.ts` — UUID→airport-code resolution; all
+  time/date helpers (`Date.now()` is banned in render by the React 19 purity
+  linter — use these).
+
+## Conventions
+
+- Every mutation sends `Idempotency-Key` — verbs are safe to retry.
+- Red is sacred: only `CRITICAL`/overdue gets the alarm hue; `HIGH` is amber.
+- All timestamps UTC mono tabular; countdowns everywhere a deadline exists.
+- Capability gating: `<Can cap="…">` or `can()` — hide, don't just disable.

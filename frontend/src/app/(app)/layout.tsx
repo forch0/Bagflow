@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useEventStream } from "@/lib/use-event-stream";
 import { useLiveBus } from "@/lib/live";
+import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { StatusBar } from "@/components/status-bar";
 import { NavRail } from "@/components/nav-rail";
+import { CommandPalette, KeyHelp } from "@/components/command-palette";
 
 function Pills() {
   const { pills, dismiss } = useLiveBus();
@@ -30,7 +32,10 @@ function Pills() {
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
   const router = useRouter();
+  const [palette, setPalette] = useState(false);
+  const [help, setHelp] = useState(false);
   useEventStream();
+  useGlobalHotkeys({ togglePalette: () => setPalette((v) => !v), toggleHelp: () => setHelp((v) => !v) });
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login");
@@ -52,6 +57,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <main className="flex-1 overflow-auto">{children}</main>
       </div>
       <Pills />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <KeyHelp open={help} onClose={() => setHelp(false)} />
     </div>
   );
 }

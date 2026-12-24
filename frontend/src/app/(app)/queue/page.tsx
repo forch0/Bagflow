@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -30,14 +30,22 @@ function Sel({ value, onChange, opts, label }: { value: string; onChange: (v: st
 }
 
 export default function QueuePage() {
+  return (
+    <Suspense>
+      <QueueInner />
+    </Suspense>
+  );
+}
+
+function QueueInner() {
   const router = useRouter();
   const params = useSearchParams();
   const [status, setStatus] = useState(params.get("status") ?? "");
   const [risk, setRisk] = useState(params.get("risk") ?? "");
   const [prio, setPrio] = useState(params.get("priority") ?? "");
   const [sort, setSort] = useState(params.get("sort") ?? "priority");
-  const [mine, setMine] = useState(false);
-  const [overdue, setOverdue] = useState(false);
+  const [mine, setMine] = useState(params.get("mine") === "true");
+  const [overdue, setOverdue] = useState(params.get("overdue") === "true");
   const [sel, setSel] = useState(0);
   const tbody = useRef<HTMLTableSectionElement>(null);
 
