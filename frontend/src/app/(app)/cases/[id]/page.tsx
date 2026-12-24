@@ -3,7 +3,7 @@
 import { use, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { ApiError, get, post } from "@/lib/api";
+import { ApiError, get, idemKey, post } from "@/lib/api";
 import { countdown, rel, utc, utcDateTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import type { CaseDetail, CaseEvent, Page, TaskItem } from "@/lib/types";
@@ -70,6 +70,9 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
   const [note, setNote] = useState("");
   const [eventId, setEventId] = useState("");
   const [comment, setComment] = useState("");
+  const [newTask, setNewTask] = useState("");
+  const [newTaskTeam, setNewTaskTeam] = useState("");
+  const [taskNote, setTaskNote] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
 
   const invalidate = () => {
@@ -80,14 +83,28 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
 
   const verb = useMutation({
     mutationFn: ({ name, body }: { name: string; body?: Record<string, unknown> }) =>
-      post(`/recovery-cases/${id}/${name}`, body, { "Idempotency-Key": `ui-${name}-${id}-${Date.now()}` }),
+      post(`/recovery-cases/${id}/${name}`, body, { "Idempotency-Key": idemKey(`${name}-${id}`) }),
     onSuccess: () => { invalidate(); setAction(null); setReason(""); setNote(""); setErr(null); },
     onError: (e) => setErr(e instanceof ApiError ? (e.detail ?? e.title) : "Action failed"),
   });
 
+  const taskOp = useMutation({
+    mutationFn: ({ taskId, op, body }: { taskId: string; op: string; body?: Record<string, unknown> }) =>
+      post(`/tasks/${taskId}/${op}`, body, { "Idempotency-Key": idemKey(`task-${op}-${taskId}`) }),
+    onSuccess: invalidate,
+    onError: (e) => setErr(e instanceof ApiError ? (e.detail ?? e.title) : "Task action failed"),
+  });
+
+  const createTask = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      post(`/tasks`, body, { "Idempotency-Key": idemKey(`task-new-${id}`) }),
+    onSuccess: () => { invalidate(); setNewTask(""); },
+    onError: (e) => setErr(e instanceof ApiError ? (e.detail ?? e.title) : "Task create failed"),
+  });
+
   const addComment = useMutation({
     mutationFn: (body: string) =>
-      post(`/recovery-cases/${id}/comments`, { body }, { "Idempotency-Key": `ui-comment-${id}-${Date.now()}` }),
+      post(`/recovery-cases/${id}/comments`, { body }, { "Idempotency-Key": idemKey(`comment-${id}`) }),
     onSuccess: () => { invalidate(); setComment(""); },
     onError: (e) => setErr(e instanceof ApiError ? (e.detail ?? e.title) : "Comment failed"),
   });
@@ -272,25 +289,79 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
           </div>
         )}
 
-        {c.tasks.length > 0 && (
-          <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-3">
-            <div className="mb-2 text-xs font-semibold tracking-wide text-[var(--muted)]">TASKS ({c.tasks.length})</div>
-            {c.tasks.map((t: TaskItem) => {
-              const td = countdown(t.due_at);
-              return (
-                <div key={t.id} className="mb-1.5 rounded border border-[var(--border)] px-2 py-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono">{t.task_type}</span>
-                    <StatusChip value={t.status} />
-                  </div>
-                  <div className={`mt-0.5 font-mono text-[10px] tabular ${td.overdue ? "text-[var(--critical)]" : "text-[var(--muted)]"}`}>
-                    due {td.label}
-                  </div>
-                </div>
-              );
-            })}
+        <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-3">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-semibold tracking-wide text-[var(--muted)]">TASKS ({c.tasks.length})</span>
+            {can("tasks:create") && !terminal && (
+              <button onClick={() => setAction(action === "task" ? null : "task")} className="text-[var(--medium)] hover:underline">+ new</button>
+            )}
           </div>
-        )}
+          {action === "task" && (
+            <div className="mb-2 space-y-1.5 rounded border border-[var(--medium)]/40 p-2">
+              <select value={newTask} onChange={(e) => setNewTask(e.target.value)} className="w-full rounded border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-xs">
+                <option value="">— task type —</option>
+                {["INVESTIGATE_LAST_EVENT", "VERIFY_SOURCE_RECORD", "LOCATE_BAG", "CONFIRM_LOADING", "ESCALATION_REVIEW", "ALTERNATIVE_RECOVERY"].map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <select value={newTaskTeam} onChange={(e) => setNewTaskTeam(e.target.value)} className="w-full rounded border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-xs">
+                <option value="">— team —</option>
+                {(teams.data?.items ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              <button
+                onClick={() => createTask.mutate({ recovery_case_id: id, task_type: newTask, team_id: newTaskTeam || null })}
+                disabled={!newTask || createTask.isPending}
+                className="w-full rounded bg-[var(--medium)]/20 py-1 text-xs font-medium text-[var(--medium)] disabled:opacity-40"
+              >
+                create task
+              </button>
+            </div>
+          )}
+          {c.tasks.map((t: TaskItem) => {
+            const td = countdown(t.due_at);
+            const act = countdown(t.acknowledge_by_at);
+            const open = !["COMPLETED", "CANCELLED"].includes(t.status);
+            return (
+              <div key={t.id} className="mb-1.5 rounded border border-[var(--border)] px-2 py-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono">{t.task_type}</span>
+                  <StatusChip value={t.status} />
+                </div>
+                <div className={`mt-0.5 font-mono text-[10px] tabular ${td.overdue ? "text-[var(--critical)]" : "text-[var(--muted)]"}`}>
+                  due {td.label}
+                  {t.status === "ASSIGNED" && ` · ack ${act.label}`}
+                </div>
+                {open && can("tasks:update") && (
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {t.status === "ASSIGNED" && (
+                      <button onClick={() => taskOp.mutate({ taskId: t.id, op: "accept" })} className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--hover)]">accept</button>
+                    )}
+                    {t.status === "ACKNOWLEDGED" && (
+                      <button onClick={() => taskOp.mutate({ taskId: t.id, op: "start" })} className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--hover)]">start</button>
+                    )}
+                    {["ACKNOWLEDGED", "IN_PROGRESS"].includes(t.status) && (
+                      <>
+                        <input
+                          value={taskNote[t.id] ?? ""}
+                          onChange={(e) => setTaskNote((m) => ({ ...m, [t.id]: e.target.value }))}
+                          placeholder="completion note"
+                          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-transparent px-1.5 py-0.5 text-[10px] outline-none"
+                        />
+                        <button
+                          onClick={() => taskOp.mutate({ taskId: t.id, op: "complete", body: { note: taskNote[t.id] ?? "" } })}
+                          disabled={!(taskNote[t.id] ?? "").trim()}
+                          className="rounded border border-emerald-400/40 px-1.5 py-0.5 text-[10px] text-emerald-400 disabled:opacity-40"
+                        >
+                          complete
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </aside>
 
       <div>

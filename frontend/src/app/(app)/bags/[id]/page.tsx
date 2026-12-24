@@ -1,12 +1,19 @@
 "use client";
 
 import { use, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { get } from "@/lib/api";
+import { ApiError, get, idemKey, post } from "@/lib/api";
 import { rel, utc, utcDateTime } from "@/lib/format";
+import { useAuth } from "@/lib/auth";
 import type { CanonicalEvent, Journey, Page } from "@/lib/types";
 import { ConfidenceDot, StatusChip } from "@/components/ops";
+
+const EVENT_TYPES = [
+  "BAG_ACCEPTED", "BAG_LOADED", "BAG_UNLOADED", "BAG_TRANSFER_DELIVERED",
+  "BAG_TRANSFER_RECEIVED", "BAG_SORTED", "BAG_SENT_TO_LOADING",
+  "BAG_LOADING_CONFIRMED", "BAG_CONNECTION_MISSED", "BAG_RECOVERY_CONFIRMED",
+];
 
 const MS_STYLE: Record<string, { dot: string; label: string }> = {
   CONFIRMED: { dot: "bg-emerald-400 border-emerald-400", label: "confirmed" },
@@ -44,6 +51,30 @@ export default function BagJourneyPage({ params }: { params: Promise<{ id: strin
     enabled: !!journey.data?.journey_id,
   });
   const [showAll, setShowAll] = useState(false);
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const [manual, setManual] = useState({ event_type: "BAG_UNLOADED", station: "LHR", flight_reference: "", location_reference: "", note: "" });
+  const [manualErr, setManualErr] = useState<string | null>(null);
+  const [manualOk, setManualOk] = useState(false);
+  const submitManual = useMutation({
+    mutationFn: () =>
+      post(`/events/manual`, {
+        ...manual,
+        bag_reference: j!.bag_tag_reference,
+        flight_reference: manual.flight_reference || null,
+        location_reference: manual.location_reference || null,
+        event_time: new Date().toISOString(),
+        attributes: {},
+      }, { "Idempotency-Key": idemKey(`manual-${id}`) }),
+    onSuccess: () => {
+      setManualOk(true);
+      setManualErr(null);
+      qc.invalidateQueries({ queryKey: ["journey", id] });
+      qc.invalidateQueries({ queryKey: ["bag-events", id] });
+      setTimeout(() => setManualOk(false), 4000);
+    },
+    onError: (e) => setManualErr(e instanceof ApiError ? (e.detail ?? e.title) : "Event rejected"),
+  });
 
   if (journey.isPending) return <div className="p-4 text-sm text-[var(--muted)]">Loading journey…</div>;
   if (journey.isError || !journey.data) return <div className="p-4 text-sm text-[var(--critical)]">Journey not found.</div>;
@@ -147,6 +178,56 @@ export default function BagJourneyPage({ params }: { params: Promise<{ id: strin
             <div className="mb-2 text-xs font-semibold tracking-wide text-[var(--muted)]">LAST CONFIRMED</div>
             <EventChip e={j.last_confirmed_event} />
             <div className="mt-1 text-[10px] text-[var(--muted)]">{rel(j.last_confirmed_event.event_time)}</div>
+          </div>
+        )}
+
+        {can("events:manual") && (
+          <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-3">
+            <div className="mb-2 text-xs font-semibold tracking-wide text-[var(--muted)]">MANUAL EVENT</div>
+            <div className="space-y-1.5">
+              <select
+                value={manual.event_type}
+                onChange={(e) => setManual((m) => ({ ...m, event_type: e.target.value }))}
+                className="w-full rounded border border-[var(--border)] bg-[var(--panel)] px-2 py-1 font-mono text-xs"
+              >
+                {EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <div className="flex gap-1.5">
+                <input
+                  value={manual.station}
+                  onChange={(e) => setManual((m) => ({ ...m, station: e.target.value }))}
+                  placeholder="station"
+                  className="w-20 rounded border border-[var(--border)] bg-transparent px-2 py-1 font-mono text-xs outline-none"
+                />
+                <input
+                  value={manual.flight_reference}
+                  onChange={(e) => setManual((m) => ({ ...m, flight_reference: e.target.value }))}
+                  placeholder="flight (opt)"
+                  className="flex-1 rounded border border-[var(--border)] bg-transparent px-2 py-1 font-mono text-xs outline-none"
+                />
+              </div>
+              <input
+                value={manual.location_reference}
+                onChange={(e) => setManual((m) => ({ ...m, location_reference: e.target.value }))}
+                placeholder="location (opt) — e.g. BELT_4"
+                className="w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 text-xs outline-none"
+              />
+              <input
+                value={manual.note}
+                onChange={(e) => setManual((m) => ({ ...m, note: e.target.value }))}
+                placeholder="note (opt)"
+                className="w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 text-xs outline-none"
+              />
+              <button
+                onClick={() => submitManual.mutate()}
+                disabled={submitManual.isPending || !manual.station}
+                className="w-full rounded bg-[var(--medium)]/20 py-1 text-xs font-medium text-[var(--medium)] hover:bg-[var(--medium)]/30 disabled:opacity-40"
+              >
+                {submitManual.isPending ? "submitting…" : "record event"}
+              </button>
+              {manualOk && <p className="text-[10px] text-emerald-400">accepted — event is in the pipeline</p>}
+              {manualErr && <p className="text-[10px] text-[var(--critical)]">{manualErr}</p>}
+            </div>
           </div>
         )}
       </aside>

@@ -96,6 +96,10 @@ export async function api<T = unknown>(
   return res.json() as Promise<T>;
 }
 
+export function idemKey(prefix: string): string {
+  return `ui-${prefix}-${crypto.randomUUID()}`;
+}
+
 export const get = <T>(path: string) => api<T>(path);
 export const post = <T>(path: string, body?: unknown, headers?: HeadersInit) =>
   api<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, headers });
