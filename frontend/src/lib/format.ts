@@ -40,6 +40,11 @@ export function stationLocal(iso: string | null | undefined, timeZone = "Europe/
   }).format(new Date(iso));
 }
 
+export function minutesAgo(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  return Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+}
+
 export function rel(iso: string | null | undefined): string {
   if (!iso) return "—";
   const s = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
