@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { ApiError, get, idemKey, post } from "@/lib/api";
@@ -42,6 +42,14 @@ function EventChip({ e }: { e: CanonicalEvent }) {
 }
 
 export default function BagJourneyPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense>
+      <BagJourneyInner params={params} />
+    </Suspense>
+  );
+}
+
+function BagJourneyInner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const journey = useQuery({ queryKey: ["journey", id], queryFn: () => get<Journey>(`/bags/${id}/journey`) });
   const events = useQuery({ queryKey: ["bag-events", id], queryFn: () => get<Page<CanonicalEvent>>(`/bags/${id}/events`) });

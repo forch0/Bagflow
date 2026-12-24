@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { Suspense, use, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { ApiError, get, idemKey, post } from "@/lib/api";
@@ -55,6 +55,14 @@ function FeedRow({ e }: { e: { ts: string; label: string; actor: string; detail?
 }
 
 export default function CasePage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense>
+      <CaseInner params={params} />
+    </Suspense>
+  );
+}
+
+function CaseInner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { can, me } = useAuth();
   const qc = useQueryClient();

@@ -1,0 +1,5 @@
+{
+  // @theme / @source / @utility are Tailwind v4 at-rules — the stock CSS
+  // language server doesn't know them. (The Tailwind CSS extension does.)
+  "css.lint.unknownAtRules": "ignore"
+}

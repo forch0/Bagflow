@@ -1,6 +1,6 @@
 "use client";
 
-import { use } from "react";
+import { Suspense, use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { get } from "@/lib/api";
@@ -25,6 +25,14 @@ const RISK_COLOR: Record<string, string> = {
 };
 
 export default function FlightDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense>
+      <FlightDetailInner params={params} />
+    </Suspense>
+  );
+}
+
+function FlightDetailInner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { code } = useStations();
   const flight = useQuery({ queryKey: ["flight", id], queryFn: () => get<FlightRow>(`/flights/${id}`) });

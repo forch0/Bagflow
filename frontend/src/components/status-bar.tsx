@@ -14,10 +14,13 @@ const STATE_STYLE: Record<string, { dot: string; label: string }> = {
 export function StatusBar({ critical = 0 }: { critical?: number }) {
   const { state } = useLiveBus();
   const { me } = useAuth();
-  const [now, setNow] = useState(() => new Date());
+  // null until first client tick — `new Date()` in render is a prerender-blocker
+  const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const tick = () => setNow(new Date());
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -37,8 +40,8 @@ export function StatusBar({ critical = 0 }: { critical?: number }) {
           {critical} critical
         </span>
       )}
-      <span suppressHydrationWarning className="ml-auto font-mono tabular text-[var(--muted)]">
-        {now.toISOString().slice(11, 19)} UTC
+      <span className="ml-auto font-mono tabular text-[var(--muted)]">
+        {now ? `${now.toISOString().slice(11, 19)} UTC` : "—:—:— UTC"}
       </span>
     </header>
   );
