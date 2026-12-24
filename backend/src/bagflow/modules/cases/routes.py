@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bagflow.contracts.enums import (
     ActorType,
     CaseStatus,
+    EntityStatus,
     ResolutionCode,
     Role,
     TaskStatus,
@@ -26,8 +27,8 @@ from bagflow.modules.cases.models import (
 )
 from bagflow.modules.flights.models import Playbook
 from bagflow.modules.identity.auth import Principal, require
-from bagflow.modules.identity.models import User
-from bagflow.modules.journey.models import BagJourney
+from bagflow.modules.identity.models import Team, User
+from bagflow.modules.journey.models import Bag, BagJourney
 from bagflow.modules.risk.models import ConnectionAssessment
 from bagflow.shared import idempotency, pagination
 from bagflow.shared.db import get_session
@@ -73,9 +74,9 @@ async def queue(
     """Case queue (09 §6): scoped by role + station per doc 10. Sorting is
     computed (priority → deadline → age), so the opaque cursor encodes
     the offset into the sorted window."""
-    q = sa.select(RecoveryCase, BagJourney).join(
+    q = sa.select(RecoveryCase, BagJourney, Bag).join(
         BagJourney, RecoveryCase.bag_journey_id == BagJourney.id
-    )
+    ).join(Bag, BagJourney.bag_id == Bag.id)
     # scope filter: cross-tenant reads impossible by construction (10 §4.2)
     if principal.is_role(Role.TRANSFER_AGENT) and not principal.is_role(Role.ADMIN):
         q = q.where(
@@ -108,14 +109,14 @@ async def queue(
 
     rows = (await session.execute(q)).all()
     latest = await _latest_assessments(
-        session, [c.id for c, _ in rows], by="journey"
+        session, [c.id for c, _, _ in rows], by="journey"
     )
     items = []
-    for case, journey in rows:
+    for case, journey, bag in rows:
         assess = latest.get(journey.id)
         if risk_level and (assess is None or assess.risk_category.value != risk_level):
             continue
-        items.append(_queue_item(case, journey, assess))
+        items.append(_queue_item(case, journey, bag, assess, principal))
     items.sort(key=_sort_key(sort))
     start = pagination.cursor_offset(cursor)
     lim = min(limit, 500)
@@ -136,11 +137,19 @@ def _sort_key(sort: str):
                       i["review_deadline_at"] or "9999", i["opened_at"])
 
 
-def _queue_item(case: RecoveryCase, journey: BagJourney, assess) -> dict:
+def _queue_item(
+    case: RecoveryCase,
+    journey: BagJourney,
+    bag: Bag,
+    assess,
+    principal: Principal,
+) -> dict:
     return {
         "id": str(case.id),
         "case_number": case.case_number,
         "bag_journey_id": str(case.bag_journey_id),
+        "bag_id": str(bag.id),
+        "bag_tag_reference": principal.bag_tag(bag.bag_tag_reference),
         "priority": case.priority.value,
         "status": case.status.value,
         "assigned_team_id": str(case.assigned_team_id) if case.assigned_team_id else None,
@@ -280,12 +289,17 @@ async def get_case(
         )
     ).scalar_one_or_none()
     assess = latest.get(journey.id)
+    bag = await session.get(Bag, journey.bag_id)
     view = _case_view(case)
     view["journey"] = {
         "id": str(journey.id),
         "status": journey.journey_status.value,
         "data_quality": journey.data_quality.value,
         "quality_flags": journey.quality_flags,
+        "bag_id": str(journey.bag_id),
+        "bag_tag_reference": (
+            principal.bag_tag(bag.bag_tag_reference) if bag else None
+        ),
     }
     view["latest_assessment"] = (
         {
@@ -802,3 +816,25 @@ def _task_view(task: RecoveryTask) -> dict:
 
 def _iso(value):
     return value.isoformat().replace("+00:00", "Z") if value is not None else None
+
+
+@router.get("/teams")
+async def list_teams(
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = CasesView,
+) -> dict:
+    """Team picker for assignment/task UX — id + name only, no member
+    detail (doc 10: roster is operational, not sensitive)."""
+    teams = (
+        await session.execute(
+            sa.select(Team).where(Team.status == EntityStatus.ACTIVE)
+        )
+    ).scalars().all()
+    scoped = principal.scoped_station_ids()
+    return {
+        "items": [
+            {"id": str(t.id), "name": t.name, "station_id": str(t.station_id)}
+            for t in teams
+            if None in scoped or t.station_id in scoped
+        ]
+    }
